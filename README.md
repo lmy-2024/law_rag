@@ -1,2 +1,84 @@
-# law_rag
-law_rag
+# 法律 RAG 知识库 · 调解员智能助手
+
+私有化部署的法律 RAG 知识库系统：文档与向量数据全部本地存储，落地**案件要素抽取、争议焦点识别、类案检索、智能笔录与调解文书生成、调解员智能助手**等 AI 功能。
+
+## 功能一览
+
+| 模块 | 能力 |
+| --- | --- |
+| 知识库管理 | 法律法规 / 司法解释 / 类案案例 / 调解案例四集合；PDF/DOCX/TXT/MD 上传解析；法条按"条"切分；向量 + BM25 混合检索（RRF 融合） |
+| 案件工作台 | 案情录入 → AI 要素抽取（可人工修正）→ 争议焦点识别（附法条引用）→ 类案检索对比 |
+| 文书生成 | 人民调解协议书 / 调解笔录 / 笔录要点归纳，在线预览 + docx 下载 |
+| 调解助手 | SSE 流式对话，自动携带案件上下文与知识库引用，会话历史持久化 |
+
+## 技术栈
+
+- 后端：Python 3.12 + FastAPI + LangChain + Chroma（嵌入式向量库）+ SQLAlchemy(SQLite)
+- 检索：bge-small-zh-v1.5 本地 embedding + BM25(jieba) + RRF
+- 前端：Vue 3 + Vite + Element Plus + Pinia
+- 模型：OpenAI 兼容接口统一接入，`.env` 一键切换云 API（DeepSeek/通义/SiliconFlow）/ 本地 Ollama / mock 离线演示
+
+## 快速开始
+
+```powershell
+# 1. 后端环境（uv 自动下载 Python 3.12，依赖走清华镜像）
+python -m pip install uv
+cd backend
+python -m uv sync
+
+# 2. 配置模型（复制后编辑 .env；无 Key 可先设 LLM_PROVIDER=mock 体验全流程）
+copy ..\.env.example ..\.env
+
+# 3. 导入示例法条与案例（首次会经 hf-mirror 下载 embedding 模型）
+.venv\Scripts\python.exe scripts\import_samples.py
+
+# 4. 启动后端
+.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+
+# 5. 前端（另开终端）
+cd ..\frontend
+npm install --registry=https://registry.npmmirror.com
+npm run dev
+```
+
+或直接用根目录一键脚本：`powershell -ExecutionPolicy Bypass -File start.ps1`
+
+浏览器打开 http://localhost:5173 （端口被占用时 Vite 会自动顺延，见终端输出）。
+
+## 切换大模型
+
+编辑根目录 `.env`：
+
+- 云 API：`LLM_PROVIDER=openai_compat` + `OPENAI_BASE_URL/OPENAI_API_KEY/LLM_MODEL`
+- 本地 Ollama：`LLM_PROVIDER=ollama`（先 `ollama pull qwen2.5:7b`）
+- 离线演示：`LLM_PROVIDER=mock`（无需任何模型，返回固定样例）
+
+Embedding 默认本地 `BAAI/bge-small-zh-v1.5`（数据不出网）；亦可设 `EMBEDDING_PROVIDER=openai_compat` 走云端。
+
+## 测试与冒烟
+
+```powershell
+cd backend
+.venv\Scripts\python.exe -m pytest -q          # 15 项单元/集成测试（mock LLM + 假 embedding）
+.venv\Scripts\python.exe scripts\smoke_api.py  # 需后端已启动：全链路 API 冒烟
+```
+
+## 文档
+
+- [工程架构说明](docs/ARCHITECTURE.md)：架构图、模块职责、数据模型、技术决策、API 一览
+- [系统学习指南](docs/LEARNING_GUIDE.md)：阅读路线、六大功能端到端调用链、RAG 概念落地、动手实验
+
+## 目录结构
+
+```
+backend/    FastAPI 后端（app/core 模型与存储、app/rag 检索管线、app/services 业务、prompts 提示词）
+frontend/   Vue3 前端（四个业务页面）
+sample_data/ 示例法条与案例（节选/虚构，仅供演示）
+docs/       架构与学习文档
+data/       运行时数据（SQLite/Chroma/上传/生成文书/模型缓存，不入库）
+```
+
+## 说明
+
+- 示例法条为普法节选、案例为虚构演示数据，正式使用请上传权威来源文本。
+- AI 输出仅供调解工作参考，不构成正式法律意见。
