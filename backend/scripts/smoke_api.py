@@ -24,6 +24,32 @@ def main() -> int:
     print("case:", cid, "| dispute_type:", e.json().get("dispute_type"))
     print("focuses:", [f["focus"] for f in d.json().get("focuses", [])], "| refs:", len(d.json().get("refs", [])))
     print("similar:", s.json().get("summary", "")[:60], "| comparisons:", len(s.json().get("comparisons", [])))
+    # M4: 文书生成 + docx 下载
+    g = c.post("/api/docs/generate", json={"case_id": cid, "doc_type": "mediation_agreement"})
+    g.raise_for_status()
+    doc_id = g.json()["id"]
+    dl = c.get(f"/api/docs/{doc_id}/download")
+    dl.raise_for_status()
+    print("doc:", g.json()["title"], "| docx bytes:", len(dl.content), "| sections:", len(g.json()["content"]["sections"]))
+    # M4: 助手 SSE 流式对话
+    sess = c.post("/api/assistant/sessions", json={"case_id": cid}).json()
+    tokens, refs = [], None
+    with c.stream("POST", "/api/assistant/chat",
+                  json={"session_id": sess["id"], "message": "民间借贷未约定利息，逾期利息怎么算？"}) as r:
+        r.raise_for_status()
+        event = None
+        for line in r.iter_lines():
+            if line.startswith("event: "):
+                event = line[7:]
+            elif line.startswith("data: "):
+                import json as _json
+                data = _json.loads(line[6:])
+                if event == "token":
+                    tokens.append(data)
+                elif event == "refs":
+                    refs = data
+    msgs = c.get(f"/api/assistant/sessions/{sess['id']}/messages").json()
+    print("assistant: refs", len(refs or []), "| answer chars:", len("".join(tokens)), "| history:", len(msgs))
     return 0
 
 
