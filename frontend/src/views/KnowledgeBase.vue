@@ -35,7 +35,7 @@
     </el-card>
 
     <el-card shadow="never" style="margin-top: 16px">
-      <template #header>检索测试（向量 + BM25 混合召回，RRF 融合）</template>
+      <template #header>检索测试（向量 + BM25 混合召回，RRF 融合，可选精排）</template>
       <el-input v-model="query" placeholder="如：借款到期不还，逾期利息如何计算" @keyup.enter="search">
         <template #append>
           <el-button :loading="searching" @click="search">检索</el-button>
@@ -45,7 +45,7 @@
         <div class="hit-head">
           <el-tag size="small">{{ h.collection_label }}</el-tag>
           <b>{{ h.source }}</b>
-          <span class="score">RRF {{ h.rrf_score }}</span>
+          <span class="score">RRF {{ h.rrf_score }}<template v-if="h.rerank_score != null"> · 精排 {{ h.rerank_score }}</template></span>
         </div>
         <div class="hit-body">{{ h.content }}</div>
       </div>
@@ -55,7 +55,7 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onActivated, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { UploadFilled } from '@element-plus/icons-vue'
 import { api } from '../api'
@@ -101,7 +101,8 @@ async function search() {
     searched.value = true
   } finally { searching.value = false }
 }
-onMounted(async () => { await loadCollections(); await loadDocs() })
+// keep-alive 首次挂载与切回都触发：只刷新列表数据，保留检索词与命中结果
+onActivated(async () => { await loadCollections(); await loadDocs() })
 </script>
 
 <style scoped>

@@ -34,6 +34,12 @@ class Settings(BaseSettings):
     embedding_api_key: str = ""
     hf_endpoint: str = "https://hf-mirror.com"  # 仅 embedding_local_source=hf 时生效
 
+    # 精排（交叉编码器，可选增强层；模型来源沿用 embedding_local_source）
+    rerank_enabled: bool = False
+    rerank_model: str = "BAAI/bge-reranker-v2-m3"
+    rerank_candidates: int = 20  # RRF 融合后取前 N 个候选送精排
+    rerank_max_length: int = 512  # 精排截断长度（CPU 延迟与长文精度的权衡）
+
     # 检索
     chunk_size: int = 500
     chunk_overlap: int = 80

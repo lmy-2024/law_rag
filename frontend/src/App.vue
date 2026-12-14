@@ -12,7 +12,14 @@
     </el-aside>
     <el-container>
       <el-header class="header">{{ $route.meta.title }}</el-header>
-      <el-main class="main"><router-view /></el-main>
+      <el-main class="main">
+        <!-- keep-alive 缓存页面实例：切页不丢输入/结果，助手流式回答后台继续 -->
+        <router-view v-slot="{ Component }">
+          <keep-alive>
+            <component :is="Component" />
+          </keep-alive>
+        </router-view>
+      </el-main>
     </el-container>
   </el-container>
 </template>

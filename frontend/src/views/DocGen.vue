@@ -58,7 +58,7 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onActivated, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { api } from '../api'
 import { useCaseStore } from '../stores/case'
@@ -93,11 +93,12 @@ async function open(id) {
   preview.value = data
 }
 function download(id) { window.open(`/api/docs/${id}/download`, '_blank') }
-onMounted(async () => {
+// keep-alive 切回刷新类型/案件/历史，保留已选案件、补充材料与预览
+onActivated(async () => {
   const { data } = await api.get('/docs/types')
   types.value = data
   await store.loadCases()
-  caseId.value = store.currentId
+  if (!caseId.value) caseId.value = store.currentId
   await loadHistory()
 })
 </script>

@@ -97,7 +97,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onActivated, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { api } from '../api'
 import { useCaseStore } from '../stores/case'
@@ -166,7 +166,8 @@ async function saveElements() {
     ElMessage.success('要素已保存')
   } finally { busy.value = '' }
 }
-onMounted(async () => { await store.loadCases(); caseId.value = store.currentId })
+// keep-alive 切回只刷新案件列表，不重拉当前案件详情，避免覆盖未保存的要素编辑
+onActivated(async () => { await store.loadCases(); if (!caseId.value) caseId.value = store.currentId })
 </script>
 
 <style scoped>

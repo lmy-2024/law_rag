@@ -8,6 +8,7 @@ _TMP = tempfile.mkdtemp(prefix="law_rag_test_")
 os.environ["DATA_DIR"] = _TMP
 os.environ["LLM_PROVIDER"] = "mock"
 os.environ["EMBEDDING_PROVIDER"] = "local"
+os.environ["RERANK_ENABLED"] = "false"  # 隔离真实 .env：测试不加载精排模型
 
 import pytest  # noqa: E402
 from langchain_core.embeddings import Embeddings  # noqa: E402

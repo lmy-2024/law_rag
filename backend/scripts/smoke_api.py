@@ -9,8 +9,14 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def main() -> int:
-    c = httpx.Client(base_url=BASE, timeout=180, trust_env=False)  # 绕开沙箱/系统代理，直连本机
+    c = httpx.Client(base_url=BASE, timeout=300, trust_env=False)  # 绕开沙箱/系统代理，直连本机；推理模型长文书需充足超时
     print("health:", c.get("/api/health").json())
+    # 知识库混合检索（RERANK_ENABLED=true 时附精排分数）
+    sr = c.post("/api/knowledge/search", json={"query": "借款逾期利息", "top_k": 3})
+    sr.raise_for_status()
+    hits = sr.json()["hits"]
+    print("search:", len(hits), "hits | top:", hits[0]["source"] if hits else "-",
+          "| rerank:", [h.get("rerank_score") for h in hits])
     text = (REPO_ROOT / "sample_data" / "mediation" / "民间借贷纠纷调解案例.txt").read_text(encoding="utf-8")
     case = c.post("/api/cases", json={"title": "张某与李某民间借贷纠纷", "raw_text": text})
     case.raise_for_status()

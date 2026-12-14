@@ -6,15 +6,17 @@
 
 | 模块 | 能力 |
 | --- | --- |
-| 知识库管理 | 法律法规 / 司法解释 / 类案案例 / 调解案例四集合；PDF/DOCX/TXT/MD 上传解析；法条按"条"切分；向量 + BM25 混合检索（RRF 融合） |
+| 知识库管理 | 法律法规 / 司法解释 / 类案案例 / 调解案例四集合；PDF/DOCX/TXT/MD 上传解析；法条按"条"切分；向量 + BM25 混合检索（RRF 融合）+ 可选 bge-reranker-v2-m3 精排 |
 | 案件工作台 | 案情录入 → AI 要素抽取（可人工修正）→ 争议焦点识别（附法条引用）→ 类案检索对比 |
 | 文书生成 | 人民调解协议书 / 调解笔录 / 笔录要点归纳，在线预览 + docx 下载 |
 | 调解助手 | SSE 流式对话，自动携带案件上下文与知识库引用，会话历史持久化 |
 
+页面切换不丢状态：四页面由 keep-alive 缓存，输入、检索结果、未保存编辑、预览与流式回答切回均保留。
+
 ## 技术栈
 
 - 后端：Python 3.12 + FastAPI + LangChain + Chroma（嵌入式向量库）+ SQLAlchemy(SQLite)
-- 检索：bge-m3 本地 embedding（ModelScope 下载）+ BM25(jieba) + RRF
+- 检索：bge-m3 本地 embedding（ModelScope 下载）+ BM25(jieba) + RRF + 可选 bge-reranker-v2-m3 交叉编码器精排
 - 前端：Vue 3 + Vite + Element Plus + Pinia
 - 模型：OpenAI 兼容接口统一接入，`.env` 一键切换云 API（DeepSeek/通义/SiliconFlow）/ 本地 Ollama / mock 离线演示
 
@@ -54,13 +56,16 @@ npm run dev
 - 离线演示：`LLM_PROVIDER=mock`（无需任何模型，返回固定样例）
 
 Embedding 默认本地 `BAAI/bge-m3`（数据不出网），首次启动经 ModelScope 下载到 `data/models_cache/modelscope`；
-换模型或换来源后索引必须重建（删 `data/chroma` 再重新导入）。也可设 `EMBEDDING_PROVIDER=openai_compat` 走云端。
+换模型或换来源后索引必须重建（`python scripts/reindex.py`）。也可设 `EMBEDDING_PROVIDER=openai_compat` 走云端。
+
+精排默认开启（`RERANK_ENABLED=true`）：RRF 融合后用 `BAAI/bge-reranker-v2-m3` 对前 20 候选成对打分重排，
+首次检索经 ModelScope 下载约 2.2GB；CPU 每次检索约多 0.5~2s，小库或低配机器可设 `RERANK_ENABLED=false` 关闭。
 
 ## 测试与冒烟
 
 ```powershell
 cd backend
-.venv\Scripts\python.exe -m pytest -q          # 15 项单元/集成测试（mock LLM + 假 embedding）
+.venv\Scripts\python.exe -m pytest -q          # 24 项单元/集成测试（mock LLM + 假 embedding + 假 reranker）
 .venv\Scripts\python.exe scripts\smoke_api.py  # 需后端已启动：全链路 API 冒烟
 ```
 

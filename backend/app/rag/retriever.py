@@ -1,4 +1,4 @@
-"""混合检索：Chroma 向量召回 + BM25 关键词召回，RRF 融合去重，返回带来源引用。"""
+"""混合检索：Chroma 向量召回 + BM25 关键词召回，RRF 融合去重，可选交叉编码器精排，返回带来源引用。"""
 import jieba
 from rank_bm25 import BM25Okapi
 
@@ -32,6 +32,19 @@ def _source_label(meta: dict, fallback: str) -> str:
     if meta.get("law_name") and meta.get("article"):
         return f"{meta['law_name']}{meta['article']}"
     return meta.get("filename") or fallback
+
+
+def _rerank(query: str, items: list[dict], candidates: int) -> list[dict]:
+    """交叉编码器精排：取 RRF 融合后的前 candidates 个，(query, chunk) 成对打分重排。"""
+    from app.core.reranker import get_reranker  # 懒导入：关闭精排时不加载模型
+
+    pool = items[:candidates]
+    scores = get_reranker().predict(
+        [(query, it["content"]) for it in pool], show_progress_bar=False)
+    for it, sc in zip(pool, scores):
+        it["rerank_score"] = round(float(sc), 4)
+    pool.sort(key=lambda x: x["rerank_score"], reverse=True)
+    return pool
 
 
 def hybrid_search(query: str, collections: list[str] | None = None,
@@ -75,7 +88,10 @@ def hybrid_search(query: str, collections: list[str] | None = None,
             })
             item["rrf_score"] += 1.0 / (s.rrf_k + rank + 1)
 
-    ranked = sorted(results.values(), key=lambda x: x["rrf_score"], reverse=True)[:top_k]
+    ranked = sorted(results.values(), key=lambda x: x["rrf_score"], reverse=True)
+    if s.rerank_enabled and ranked:
+        ranked = _rerank(query, ranked, max(s.rerank_candidates, top_k))
+    ranked = ranked[:top_k]
     for item in ranked:
         meta = item["metadata"]
         item["source"] = _source_label(meta, COLLECTIONS[item["collection"]]["label"])

@@ -47,7 +47,7 @@
 </template>
 
 <script setup>
-import { nextTick, onMounted, ref } from 'vue'
+import { nextTick, onActivated, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { api, chatStream } from '../api'
 import { useCaseStore } from '../stores/case'
@@ -117,10 +117,13 @@ async function send() {
     scroll()
   }
 }
-onMounted(async () => {
+// keep-alive 切回：流式回答进行中则保留实时 UI 不重拉，否则同步会话与历史
+onActivated(async () => {
   await store.loadCases()
   await loadSessions()
-  if (sessions.value.length) await openSession(sessions.value[0].id)
+  if (streaming.value) { scroll(); return }
+  if (sessionId.value) await openSession(sessionId.value)
+  else if (sessions.value.length) await openSession(sessions.value[0].id)
 })
 </script>
 
