@@ -3,6 +3,7 @@ from functools import lru_cache
 
 import chromadb
 from langchain_chroma import Chroma
+from langchain_core.documents import Document
 
 from app.config import get_settings
 from app.core.embeddings import get_embeddings
@@ -41,6 +42,27 @@ def get_vectorstore(key: str) -> Chroma:
 def delete_document_chunks(key: str, doc_id: int) -> None:
     col = get_chroma_client().get_or_create_collection(collection_name(key))
     col.delete(where={"doc_id": doc_id})
+
+
+def query_by_vector(key: str, vector: list[float], k: int) -> list[tuple[Document, float]]:
+    """用外部算好的查询向量检索，返回 (文档, 距离)：多集合可共享一次编码。"""
+    col = get_chroma_client().get_or_create_collection(collection_name(key))
+    res = col.query(query_embeddings=[vector], n_results=k,
+                    include=["documents", "metadatas", "distances"])
+    docs = (res.get("documents") or [[]])[0]
+    metas = (res.get("metadatas") or [[]])[0]
+    dists = (res.get("distances") or [[]])[0]
+    return [(Document(page_content=t, metadata=m or {}), float(d))
+            for t, m, d in zip(docs, metas, dists)]
+
+
+def reset_collection(key: str) -> None:
+    """删除整个集合：换 embedding 模型（维度/语义空间变化）后必须重建。"""
+    name = collection_name(key)
+    try:
+        get_chroma_client().delete_collection(name)
+    except Exception:  # noqa: BLE001 集合不存在时忽略
+        pass
 
 
 def collection_stats(key: str) -> int:

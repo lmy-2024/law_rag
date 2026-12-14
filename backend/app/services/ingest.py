@@ -12,6 +12,25 @@ from app.rag.loader import load_file
 from app.rag.splitter import split_document
 
 
+def index_document(doc: Document) -> int:
+    """解析 doc.filepath → 切分 → 写入 Chroma，返回 chunk 数（入库与重建索引共用）。"""
+    text = load_file(Path(doc.filepath))
+    chunks = split_document(text, doc.filename, doc.doc_type)
+    if not chunks:
+        raise ValueError("文档内容为空或无法解析")
+    ids, texts, metas = [], [], []
+    for i, c in enumerate(chunks):
+        chunk_id = f"doc_{doc.id}_{i}"
+        meta = {**c["metadata"], "doc_id": doc.id, "chunk_id": chunk_id,
+                "filename": doc.filename, "doc_type": doc.doc_type,
+                "collection": doc.collection}
+        ids.append(chunk_id)
+        texts.append(c["content"])
+        metas.append(meta)
+    get_vectorstore(doc.collection).add_texts(texts, metadatas=metas, ids=ids)
+    return len(chunks)
+
+
 def ingest_file(db: Session, src_path: str | Path, collection: str,
                 filename: str | None = None, doc_type: str | None = None) -> Document:
     """入库单个文件，失败时记录 status=failed 与错误信息。"""
@@ -31,20 +50,7 @@ def ingest_file(db: Session, src_path: str | Path, collection: str,
     db.refresh(doc)
 
     try:
-        text = load_file(stored)
-        chunks = split_document(text, filename, doc_type)
-        if not chunks:
-            raise ValueError("文档内容为空或无法解析")
-        ids, texts, metas = [], [], []
-        for i, c in enumerate(chunks):
-            chunk_id = f"doc_{doc.id}_{i}"
-            meta = {**c["metadata"], "doc_id": doc.id, "chunk_id": chunk_id,
-                    "filename": filename, "doc_type": doc_type, "collection": collection}
-            ids.append(chunk_id)
-            texts.append(c["content"])
-            metas.append(meta)
-        get_vectorstore(collection).add_texts(texts, metadatas=metas, ids=ids)
-        doc.chunk_count = len(chunks)
+        doc.chunk_count = index_document(doc)
         doc.status = "ready"
     except Exception as e:  # noqa: BLE001 入库失败需落库可查
         doc.status = "failed"

@@ -3,6 +3,7 @@ import jieba
 from rank_bm25 import BM25Okapi
 
 from app.config import get_settings
+from app.core import vectorstore as vs_module
 from app.core.vectorstore import COLLECTIONS, get_vectorstore
 
 # BM25 索引缓存：key=collection，库内 chunk 数变化时自动重建
@@ -40,13 +41,15 @@ def hybrid_search(query: str, collections: list[str] | None = None,
     top_k = top_k or s.retrieval_top_k
     keys = collections or list(COLLECTIONS)
     results: dict[str, dict] = {}
+    query_vec: list[float] | None = None
 
     for key in keys:
         if key not in COLLECTIONS:
             continue
-        vs = get_vectorstore(key)
-        # 路一：向量相似度
-        vec_hits = vs.similarity_search_with_score(query, k=top_k)
+        # 路一：向量相似度（查询向量只编码一次，多集合共享）
+        if query_vec is None:
+            query_vec = vs_module.get_embeddings().embed_query(query)
+        vec_hits = vs_module.query_by_vector(key, query_vec, top_k)
         for rank, (doc, score) in enumerate(vec_hits):
             cid = doc.metadata.get("chunk_id") or f"{key}:{hash(doc.page_content)}"
             item = results.setdefault(cid, {

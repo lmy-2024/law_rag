@@ -27,7 +27,7 @@ flowchart LR
     CLOUD[云 API: DeepSeek/通义/SiliconFlow]
     OLLAMA[本地 Ollama]
     MOCK[mock 离线演示]
-    EMB[本地 bge-small-zh-v1.5 embedding]
+    EMB[本地 bge-m3 embedding]
   end
   Browser -->|/api REST + SSE| API
   API --> SVC --> RAG
@@ -122,7 +122,7 @@ sequenceDiagram
 | 入口 | `main.py` | FastAPI 实例、CORS、可选 X-API-Token 守卫、lifespan 初始化目录与建表、路由注册 |
 | 配置 | `config.py` | pydantic-settings 读根目录 `.env`；数据目录派生属性；`get_settings()` 缓存 |
 | core | `core/llm.py` | LLM 工厂（openai_compat/ollama/mock）、`extract_json` 容错解析、MockChatModel |
-| core | `core/embeddings.py` | embedding 工厂：本地 HuggingFace(bge, hf-mirror) / 云端 OpenAI 兼容 |
+| core | `core/embeddings.py` | embedding 工厂：本地 ModelScope 下载的 bge-m3 / 云端 OpenAI 兼容；`core/model_hub.py` 负责模型下载 |
 | core | `core/vectorstore.py` | 四集合注册表 COLLECTIONS、Chroma PersistentClient、按 doc_id 删向量、统计 |
 | core | `core/db.py` | SQLAlchemy engine/SessionLocal/Base/init_db/get_db |
 | models | `models/entities.py` | Document/Case/GeneratedDoc/ChatSession/ChatMessage 五实体 |
@@ -195,7 +195,7 @@ data/
 | 向量 + BM25 + RRF | 法条检索关键词命中至关重要（条号/专有名词），纯向量易漏；RRF 无需调权重融合两路排名 | 纯向量简单但召回不稳；加权分数需归一化调参 |
 | 法条按"条"切分 | 条是法律引用最小语义单元，保留法名+条号元数据实现精确溯源 | 固定窗口切分会切断条文、丢失引用粒度 |
 | OpenAI 兼容双通道 + mock | 云/本地 Ollama 同一 ChatOpenAI 客户端切换；mock 使无 Key 也能演示与测试 | 各厂商 SDK 碎片化 |
-| 本地 bge-small-zh embedding | 私有化数据不出网、CPU 可跑、中文效果好 | 云端 embedding 效果略强但文本出网 |
+| 本地 bge-m3 embedding | 私有化数据不出网、CPU 可跑、1024 维 + 8192 上下文，长法条不截断 | 比 small 模型慢，首次需下载 2.3 GB |
 | SSE 而非 WebSocket | 单向流式足够、HTTP 基础设施友好、前端 fetch 流解析简单 | WebSocket 双向能力此处用不到 |
 | 提示词外置 txt | 业务话术可由调解专家直接修订，无需改代码 | 硬编码字符串不利于迭代 |
 | SQLite + JSON 列 | 单机零运维；AI 结果结构多变用 JSON 列免迁移 | PostgreSQL 适合多用户并发场景 |

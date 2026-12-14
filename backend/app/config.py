@@ -27,10 +27,12 @@ class Settings(BaseSettings):
 
     # Embedding
     embedding_provider: str = "local"  # local / openai_compat
-    embedding_model: str = "BAAI/bge-small-zh-v1.5"
+    embedding_model: str = "BAAI/bge-m3"
+    embedding_local_source: str = "modelscope"  # local 时模型来源: modelscope / hf
+    modelscope_endpoint: str = "https://modelscope.cn"
     embedding_base_url: str = ""
     embedding_api_key: str = ""
-    hf_endpoint: str = "https://hf-mirror.com"
+    hf_endpoint: str = "https://hf-mirror.com"  # 仅 embedding_local_source=hf 时生效
 
     # 检索
     chunk_size: int = 500
@@ -58,12 +60,16 @@ class Settings(BaseSettings):
         return self.data_dir / "models_cache"
 
     @property
+    def modelscope_cache_dir(self) -> Path:
+        return self.models_cache_dir / "modelscope"
+
+    @property
     def sqlite_path(self) -> Path:
         return self.data_dir / "law_rag.db"
 
     def ensure_dirs(self) -> None:
         for p in (self.data_dir, self.upload_dir, self.generated_dir,
-                  self.chroma_dir, self.models_cache_dir):
+                  self.chroma_dir, self.models_cache_dir, self.modelscope_cache_dir):
             p.mkdir(parents=True, exist_ok=True)
 
 

@@ -14,7 +14,7 @@
 ## 技术栈
 
 - 后端：Python 3.12 + FastAPI + LangChain + Chroma（嵌入式向量库）+ SQLAlchemy(SQLite)
-- 检索：bge-small-zh-v1.5 本地 embedding + BM25(jieba) + RRF
+- 检索：bge-m3 本地 embedding（ModelScope 下载）+ BM25(jieba) + RRF
 - 前端：Vue 3 + Vite + Element Plus + Pinia
 - 模型：OpenAI 兼容接口统一接入，`.env` 一键切换云 API（DeepSeek/通义/SiliconFlow）/ 本地 Ollama / mock 离线演示
 
@@ -29,7 +29,7 @@ python -m uv sync
 # 2. 配置模型（复制后编辑 .env；无 Key 可先设 LLM_PROVIDER=mock 体验全流程）
 copy ..\.env.example ..\.env
 
-# 3. 导入示例法条与案例（首次会经 hf-mirror 下载 embedding 模型）
+# 3. 导入示例法条与案例（首次经 ModelScope 下载 bge-m3，约 2.3 GB）
 .venv\Scripts\python.exe scripts\import_samples.py
 
 # 4. 启动后端
@@ -53,7 +53,8 @@ npm run dev
 - 本地 Ollama：`LLM_PROVIDER=ollama`（先 `ollama pull qwen2.5:7b`）
 - 离线演示：`LLM_PROVIDER=mock`（无需任何模型，返回固定样例）
 
-Embedding 默认本地 `BAAI/bge-small-zh-v1.5`（数据不出网）；亦可设 `EMBEDDING_PROVIDER=openai_compat` 走云端。
+Embedding 默认本地 `BAAI/bge-m3`（数据不出网），首次启动经 ModelScope 下载到 `data/models_cache/modelscope`；
+换模型或换来源后索引必须重建（删 `data/chroma` 再重新导入）。也可设 `EMBEDDING_PROVIDER=openai_compat` 走云端。
 
 ## 测试与冒烟
 

@@ -107,7 +107,7 @@ Assistant.vue send() → api.js chatStream() fetch POST /api/assistant/chat
 | 概念 | 本项目落地 | 源码位置 |
 | --- | --- | --- |
 | Chunking | 法条按条（语义单元）；案例递归 500 字/重叠 80，中文标点优先 | `rag/splitter.py` |
-| Embedding | bge-small-zh-v1.5，归一化向量，CPU 推理，hf-mirror 下载 | `core/embeddings.py` |
+| Embedding | bge-m3，1024 维归一化向量，CPU 推理，ModelScope 下载 | `core/embeddings.py`、`core/model_hub.py` |
 | 向量检索 | Chroma 余弦距离 top-k | `rag/retriever.py` 路一 |
 | 关键词检索 | jieba 分词 + BM25Okapi，索引按 chunk 数缓存失效 | `rag/retriever.py` 路二 |
 | 融合排序 | RRF：`score += 1/(60+rank)`，双路命中叠加 | `hybrid_search` |
@@ -131,7 +131,7 @@ Assistant.vue send() → api.js chatStream() fetch POST /api/assistant/chat
 | 现象 | 原因与处理 |
 | --- | --- |
 | 分析接口 503 | 未配置 LLM：`.env` 填 Key 或改 ollama/mock |
-| 首次入库慢 | 正在经 hf-mirror 下载 embedding 模型（约百 MB），看 `data/models_cache` |
+| 首次入库慢 | 正在经 ModelScope 下载 bge-m3（约 2.3 GB），看 `data/models_cache/modelscope` |
 | 检索无结果 | 对应集合为空：先上传/导入文档；检查 collections 的 chunk_count |
 | 前端请求失败 | 后端未启动或端口不符：确认 8000 监听，Vite proxy 指向一致 |
 | 推送 GitHub 失败 | 镜像重写/认证问题：参考 README 与 hosts 修复（github-accelerator） |
