@@ -46,14 +46,18 @@ npm run dev
 或直接用根目录一键脚本：`powershell -ExecutionPolicy Bypass -File start.ps1`
 
 浏览器打开 http://localhost:5173 （端口被占用时 Vite 会自动顺延，见终端输出）。
+请用 `localhost` 而非 `127.0.0.1` 访问：Vite 开发服务器可能仅绑定 IPv6(::1)，后者会拒绝连接。
 
 ## 切换大模型
 
 编辑根目录 `.env`：
 
 - 云 API：`LLM_PROVIDER=openai_compat` + `OPENAI_BASE_URL/OPENAI_API_KEY/LLM_MODEL`
+- 阿里云百炼 Token Plan：`sk-sp-` 专属密钥必须配套专属 Base URL `https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1`（`.env.example` 附完整示例，模型如 `qwen3.8-max`）
 - 本地 Ollama：`LLM_PROVIDER=ollama`（先 `ollama pull qwen2.5:7b`）
 - 离线演示：`LLM_PROVIDER=mock`（无需任何模型，返回固定样例）
+
+推理模型（如 qwen3.8-max）生成长文书可能超过 2 分钟，建议 `LLM_TIMEOUT=300`（示例配置已默认）。
 
 Embedding 默认本地 `BAAI/bge-m3`（数据不出网），首次启动经 ModelScope 下载到 `data/models_cache/modelscope`；
 换模型或换来源后索引必须重建（`python scripts/reindex.py`）。也可设 `EMBEDDING_PROVIDER=openai_compat` 走云端。
@@ -77,7 +81,7 @@ cd backend
 ## 目录结构
 
 ```
-backend/    FastAPI 后端（app/core 模型与存储、app/rag 检索管线、app/services 业务、prompts 提示词）
+backend/    FastAPI 后端（app/core 模型与存储、app/rag 检索管线、app/services 业务、prompts 提示词、scripts 导入/重建索引/冒烟）
 frontend/   Vue3 前端（四个业务页面）
 sample_data/ 示例法条与案例（节选/虚构，仅供演示）
 docs/       架构与学习文档
@@ -87,4 +91,5 @@ data/       运行时数据（SQLite/Chroma/上传/生成文书/模型缓存，�
 ## 说明
 
 - 示例法条为普法节选、案例为虚构演示数据，正式使用请上传权威来源文本。
+- 对外部署时可在 `.env` 设置 `API_TOKEN`，所有 `/api` 请求需携带 `X-API-Token` 头。
 - AI 输出仅供调解工作参考，不构成正式法律意见。
